@@ -901,6 +901,18 @@ func (s *Scenario) Finalize(sg *Group, e *util.ErrorLogger, mapSpec *videomaps.L
 		e.Pop()
 	}
 
+	for i := range s.ApproachCaptures {
+		capture := &s.ApproachCaptures[i]
+		e.Push(fmt.Sprintf("approach_capture_areas[%d]", i))
+		capture.Controller = sg.resolveController(capture.Controller)
+		capture.Validate(sg.Airports, sg.FacilityConfig.ControlPositions,
+			s.ControllerConfiguration.DefaultConsolidation, sg.Locate, e)
+		if !slices.Contains(s.VirtualControllers, capture.Controller) {
+			s.VirtualControllers = append(s.VirtualControllers, capture.Controller)
+		}
+		e.Pop()
+	}
+
 	// Remove any human-allocatable positions from VirtualControllers.
 	// They may have been added from JSON or from InitialController/HandoffController in routes.
 	humanPositions := s.ControllerConfiguration.AllPositions()

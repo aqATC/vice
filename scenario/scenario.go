@@ -48,6 +48,8 @@ type Scenario struct {
 	// and scenario routes.
 	VirtualControllers []sim.TCP
 
+	ApproachCaptures []sim.ApproachCaptureArea `json:"approach_capture_areas,omitempty"`
+
 	WindSpecifier *wx.WindSpecifier `json:"wind,omitempty"`
 
 	// Map from inbound flow names to a map from airport name to default rate,
@@ -186,6 +188,7 @@ func (sg *Group) NewSimConfiguration(scenarioName string, lc sim.LaunchConfig) (
 		ControllerAirspace:         sc.Airspace,
 		ControlPositions:           sg.FacilityConfig.ControlPositions,
 		VirtualControllers:         sc.VirtualControllers,
+		ApproachCaptures:           sc.ApproachCaptures,
 		ControllerConfiguration:    &sc.ControllerConfiguration,
 		ConfigurationId:            sc.ConfigurationString,
 		HandoffIDs:                 sg.FacilityConfig.HandoffIDs,

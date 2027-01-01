@@ -401,6 +401,7 @@ func (s *Sim) setControllerFrequency(ac *Aircraft, pos ControlPosition) {
 	if ac.ControllerFrequency != pos {
 		s.clearAircraftSTTCommands(ac.ADSBCallsign)
 		ac.ControllerFrequency = pos
+		ac.ApproachCaptureReady = false
 		// A frequency change the previous controller wanted at a fix or an
 		// altitude, and a report they asked for, are moot.
 		ac.Instructions.ConditionalContact = nil
@@ -598,8 +599,14 @@ func (s *Sim) processVirtualControllerContacts() {
 					return true // not ready yet; leave it in the slice
 				}
 
-				if ac, ok := s.Aircraft[pc.ADSBCallsign]; ok && ac.goesOnCourseForVirtual() {
-					s.enqueueDepartOnCourse(ac.ADSBCallsign)
+				if ac, ok := s.Aircraft[pc.ADSBCallsign]; ok {
+					if ac.goesOnCourseForVirtual() {
+						s.enqueueDepartOnCourse(ac.ADSBCallsign)
+					}
+					if len(s.ApproachCaptures) > 0 && ac.ControllerFrequency == tcp &&
+						pc.Type.isInitialCheckIn() && s.contactApplies(pc) {
+						ac.ApproachCaptureReady = true
+					}
 				}
 				// In any case, we can drop it from the pending contacts slice.
 				return false

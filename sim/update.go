@@ -252,6 +252,8 @@ func (s *Sim) updateState() {
 				continue
 			}
 
+			s.checkApproachCapture(ac)
+
 			updateResult := ac.Update(s.wxModel, s.State.SimTime, s.arrivalMETAR(ac), s.bravoAirspace, nil /* s.lg*/)
 			passedWaypoint := updateResult.PassedWaypoint
 			ac.refreshSeenTraffic(now, s.Aircraft)

@@ -44,6 +44,7 @@ type Sim struct {
 
 	ControlPositions     map[TCP]*av.Controller
 	VirtualControllers   []TCP
+	ApproachCaptures     []ApproachCaptureArea
 	InboundAssignments   map[string]TCP // Inbound flow name -> TCP responsible
 	DepartureAssignments map[string]TCP // Departure specifier -> TCP responsible
 	GoAroundAssignments  map[string]TCP // Airport or airport/runway -> go-around controller
@@ -284,6 +285,7 @@ type NewSimConfiguration struct {
 	ControlPositions        map[TCP]*av.Controller
 	ControllerAirspace      map[TCP][]string
 	VirtualControllers      []TCP
+	ApproachCaptures        []ApproachCaptureArea
 	ControllerConfiguration *ControllerConfiguration
 	ConfigurationId         string
 
@@ -429,6 +431,7 @@ func NewSim(config NewSimConfiguration, lg *log.Logger) *Sim {
 func (s *Sim) setConfiguration(config NewSimConfiguration, lg *log.Logger) {
 	s.ControlPositions = config.ControlPositions
 	s.VirtualControllers = config.VirtualControllers
+	s.ApproachCaptures = config.ApproachCaptures
 	s.InboundAssignments = config.ControllerConfiguration.InboundAssignments
 	s.DepartureAssignments = config.ControllerConfiguration.DepartureAssignments
 	s.GoAroundAssignments = config.ControllerConfiguration.GoAroundAssignments
@@ -467,6 +470,7 @@ func (s *Sim) withoutConfiguration() *Sim {
 	saved.State = &state
 	saved.ControlPositions = nil
 	saved.VirtualControllers = nil
+	saved.ApproachCaptures = nil
 	saved.InboundAssignments = nil
 	saved.DepartureAssignments = nil
 	saved.GoAroundAssignments = nil

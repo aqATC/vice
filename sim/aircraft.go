@@ -89,6 +89,9 @@ type Aircraft struct {
 	STAR                string
 	STARRunwayWaypoints map[av.RunwayID]av.WaypointArray
 
+	// ApproachCaptureReady is set when the pilot has checked in with a virtual controller.
+	ApproachCaptureReady bool
+
 	ApproachRequest    string
 	CallOwnerAtHandoff bool // taken before its /ho, so the pilot calls the owner there
 
