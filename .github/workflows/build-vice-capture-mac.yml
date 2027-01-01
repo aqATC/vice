@@ -1,0 +1,143 @@
+name: Build Vice Capture for Apple Silicon
+
+on:
+  push:
+    branches: [virtual-approach-capture]
+    paths:
+      - '.github/workflows/build-vice-capture-mac.yml'
+      - 'sim/**'
+      - 'scenario/**'
+      - 'nav/**'
+      - 'build.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 120
+    env:
+      GIT_LFS_SKIP_SMUDGE: '1'
+    steps:
+      - name: Check out source and submodules
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          lfs: false
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Install build dependencies
+        run: brew install sdl2 pkg-config glfw
+
+      - name: Verify capture tests
+        run: |
+          go test ./sim -run TestApproachCapture -v
+          go test ./scenario -run '^$'
+
+      # The release build embeds a manifest. Use the exact commit's normal
+      # resource hashes, the hashes from the LFS pointers (no LFS download),
+      # and the upstream model manifest. No publishing credentials are needed.
+      # Include normal resource files with the artifact for unpublished revisions.
+      - name: Generate resource manifest
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import pathlib
+          import shutil
+          import subprocess
+
+          manifest = {}
+          source_files = pathlib.Path("capture-package/source-resources")
+          source_files.mkdir(parents=True, exist_ok=True)
+          names = subprocess.check_output(["git", "ls-files", "-z", "resources/"]).split(b"\0")
+          for raw in names:
+              if not raw:
+                  continue
+              path = pathlib.Path(raw.decode())
+              rel = path.relative_to("resources")
+              if any(p.startswith(".") for p in rel.parts) or path.name.endswith("~"):
+                  continue
+              if not path.is_file():
+                  continue
+              data = path.read_bytes()
+              if data.startswith(b"version https://git-lfs.github.com/spec/v1\n"):
+                  pointer = dict(line.split(" ", 1) for line in data.decode().splitlines()[1:])
+                  digest = pointer["oid"].removeprefix("sha256:")
+                  size = int(pointer["size"])
+              else:
+                  digest = hashlib.sha256(data).hexdigest()
+                  size = len(data)
+                  destination = source_files / rel
+                  destination.parent.mkdir(parents=True, exist_ok=True)
+                  shutil.copy2(path, destination)
+              manifest[rel.as_posix()] = {"hash": digest, "size": size}
+
+          models = json.loads(pathlib.Path("resources/models/manifest.json").read_text())
+          for name, entry in models.items():
+              if name != "kokoro-multi-lang-v1_0.zip":
+                  manifest["models/" + name] = entry
+
+          pathlib.Path("util/manifest.json").write_text(json.dumps(manifest, indent=2))
+          print(f"Generated manifest with {len(manifest)} resource entries")
+          PY
+
+      - name: Build native macOS application
+        run: |
+          test "$(uname -m)" = arm64
+          ./build.sh --release
+          ./osx/make-apps.sh
+          file Vice.app/Contents/MacOS/vice
+          mv Vice.app capture-package/Vice.app
+
+      - name: Package isolated launcher
+        run: |
+          cat > capture-package/Launch-Vice-Capture.command <<'SH'
+          #!/bin/bash
+          set -e
+          here="$(cd "$(dirname "$0")" && pwd)"
+          original="$HOME/Library/Application Support/Vice"
+          isolated_home="$HOME/Library/Application Support/Vice-Capture-Home"
+          isolated="$isolated_home/Library/Application Support/Vice"
+
+          # Never run the custom app against the original VICE configuration.
+          if [ ! -d "$isolated" ]; then
+            mkdir -p "$(dirname "$isolated")"
+            staging="$(mktemp -d "$(dirname "$isolated")/capture-setup.XXXXXX")"
+            if [ -d "$original" ]; then
+              echo "Copying existing VICE data to an independent capture installation..."
+              ditto "$original" "$staging"
+              if [ -f "$staging/resources/scenarios/n90.json" ]; then
+                cp "$staging/resources/scenarios/n90.json" "$staging/custom-n90-backup.json"
+              fi
+              if [ -f "$staging/resources/configurations/ZNY/N90.json" ]; then
+                cp "$staging/resources/configurations/ZNY/N90.json" "$staging/custom-n90-config-backup.json"
+              fi
+            fi
+            mkdir -p "$staging/resources"
+            ditto "$here/source-resources" "$staging/resources"
+            mv "$staging" "$isolated"
+          fi
+
+          export HOME="$isolated_home"
+          cd "$here"
+          exec "$here/Vice.app/Contents/MacOS/vice" "$@"
+          SH
+          chmod +x capture-package/Launch-Vice-Capture.command
+          ditto -c -k --sequesterRsrc --keepParent capture-package Vice-Capture-Mac.zip
+
+      - name: Upload Mac application
+        uses: actions/upload-artifact@v7
+        with:
+          name: Vice-Capture-Mac
+          path: Vice-Capture-Mac.zip
+          compression-level: 0
+          retention-days: 14
