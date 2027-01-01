@@ -95,6 +95,8 @@ jobs:
           test "$(uname -m)" = arm64
           ./build.sh --release
           ./osx/make-apps.sh
+          codesign --force --sign - --timestamp=none Vice.app
+          codesign --verify --deep --strict --verbose=4 Vice.app
           file Vice.app/Contents/MacOS/vice
           mv Vice.app capture-package/Vice.app
 
@@ -114,7 +116,7 @@ jobs:
             staging="$(mktemp -d "$(dirname "$isolated")/capture-setup.XXXXXX")"
             if [ -d "$original" ]; then
               echo "Copying existing VICE data to an independent capture installation..."
-              ditto "$original" "$staging"
+              mkdir -p "$staging/resources"; ditto "$original/resources" "$staging/resources"
               if [ -f "$staging/resources/scenarios/n90.json" ]; then
                 cp "$staging/resources/scenarios/n90.json" "$staging/custom-n90-backup.json"
               fi
