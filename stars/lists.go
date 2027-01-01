@@ -1050,16 +1050,21 @@ func (sp *Scope) drawCoordinationLists(ctx *scope.Context, drawExtent math.Exten
 			dep := rel[i]
 			text.Reset()
 			text.WriteString("     ")
-			if idx := slices.IndexFunc(ctx.Client.State.UnassociatedFlightPlans,
-				func(fp *sim.FlightPlan) bool { return string(fp.ACID) == string(dep.ADSBCallsign) }); idx == -1 {
-				fmt.Fprintf(&text, " %-10s NO FP\n", string(dep.ADSBCallsign))
+			idx := slices.IndexFunc(ctx.Client.State.UnassociatedFlightPlans,
+				func(fp *sim.FlightPlan) bool { return string(fp.ACID) == string(dep.ADSBCallsign) })
+			if idx == -1 {
+				fmt.Fprintf(&text, " %-10s NO FP", string(dep.ADSBCallsign))
 			} else {
 				fp := ctx.Client.State.UnassociatedFlightPlans[idx]
 				text.WriteString(sp.formatListEntry(ctx, cl.Format, fp, map[string]func() string{
-					"ACKED": func() string { return util.Select(dep.Released, "+", " ") },
+					"ACKED":  func() string { return util.Select(dep.Released, "+", " ") },
+					"RUNWAY": func() string { return string(dep.DepartureRunway) },
 				}))
-				text.WriteString("\n")
 			}
+			if dep.DepartureRunway != "" && (idx == -1 || !strings.Contains(cl.Format, "[RUNWAY]")) {
+				fmt.Fprintf(&text, " RWY %s", dep.DepartureRunway)
+			}
+			text.WriteString("\n")
 			addText(rewriteDelta(text.String()), util.Select(!dep.Released && blinkDim, dimStyle, listStyle))
 		}
 

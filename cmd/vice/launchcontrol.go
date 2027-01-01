@@ -569,10 +569,11 @@ func (lc *LaunchControlWindow) drawHoldForRelease(flags imgui.TableFlags, tableS
 			return strings.Compare(string(a.DepartureAirport), string(b.DepartureAirport))
 		})
 
-		if imgui.BeginTableV("Releases", 5, flags, imgui.Vec2{tableScale * 600, 0}, 0) {
+		if imgui.BeginTableV("Releases", 6, flags, imgui.Vec2{tableScale * 600, 0}, 0) {
 			imgui.TableSetupColumn("Airport")
 			imgui.TableSetupColumn("Callsign")
 			imgui.TableSetupColumn("A/C Type")
+			imgui.TableSetupColumn("Runway")
 			imgui.TableSetupColumn("Exit")
 			// imgui.TableSetupColumn("#Release")
 			imgui.TableHeadersRow()
@@ -587,6 +588,8 @@ func (lc *LaunchControlWindow) drawHoldForRelease(flags imgui.TableFlags, tableS
 				imgui.Text(string(ac.ADSBCallsign))
 				imgui.TableNextColumn()
 				imgui.Text(ac.AircraftType)
+				imgui.TableNextColumn()
+				imgui.Text(string(ac.DepartureRunway))
 				imgui.TableNextColumn()
 				imgui.Text(ac.Exit)
 				if ac.DepartureAirport != lastAp && !ac.Released {

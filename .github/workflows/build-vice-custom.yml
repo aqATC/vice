@@ -1,0 +1,135 @@
+name: Build custom Vice (Mac and Windows)
+
+on:
+  push:
+    branches: [virtual-feeder-coordination]
+    paths:
+      - 'aviation/**'
+      - 'client/**'
+      - 'cmd/**'
+      - 'server/**'
+      - 'sim/**'
+      - 'stars/**'
+      - 'scenario/**'
+      - 'nav/**'
+      - 'scripts/custom/**'
+      - '.github/workflows/build-vice-custom.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GIT_LFS_SKIP_SMUDGE: '1'
+
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          lfs: false
+          fetch-depth: 0
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - run: brew install sdl2 pkg-config glfw
+      # Resource-dependent tests run in Codespaces with LFS installed.
+      - name: Compile simulation and scenario tests
+        run: |
+          go test -c ./sim -o /tmp/vice-sim.test
+          go test -c ./scenario -o /tmp/vice-scenario.test
+          go test -c ./aviation -o /tmp/vice-aviation.test
+      - name: Generate resources
+        run: python3 scripts/custom/resource_manifest.py
+      - name: Build and sign Apple Silicon application
+        run: |
+          test "$(uname -m)" = arm64
+          ./build.sh --release
+          ./osx/make-apps.sh
+          codesign --force --sign - --timestamp=none Vice.app
+          codesign --verify --deep --strict --verbose=4 Vice.app
+          file Vice.app/Contents/MacOS/vice
+          mv Vice.app custom-package/Vice.app
+          cp scripts/custom/Launch-Vice-Custom.command custom-package/
+          chmod +x custom-package/Launch-Vice-Custom.command
+          ditto -c -k --sequesterRsrc --keepParent custom-package Vice-Custom-Mac.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Vice-Custom-Mac
+          path: Vice-Custom-Mac.zip
+          compression-level: 0
+          retention-days: 30
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          lfs: false
+          fetch-depth: 0
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Checkout Windows prebuilts
+        uses: actions/checkout@v6
+        with:
+          repository: mmp/vice-windows-ext
+          path: ext
+      - name: Install Windows prebuilts
+        working-directory: ext
+        shell: bash
+        run: |
+          7z x -bso0 SDL2-devel-2.24.0-mingw.zip
+          curl -fL -o mingw-posix.7z https://github.com/niXman/mingw-builds-binaries/releases/download/12.2.0-rt_v10-rev0/x86_64-12.2.0-release-posix-seh-rt_v10-rev0.7z
+          7z x mingw-posix.7z -omingw
+          echo "${{ github.workspace }}/ext/mingw/mingw64/bin" >> "$GITHUB_PATH"
+      - name: Install Vulkan SDK
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = "1.4.357.0"
+          $installer = "$env:TEMP\VulkanSDK-Installer.exe"
+          Invoke-WebRequest -Uri "https://sdk.lunarg.com/sdk/download/$version/windows/vulkansdk-windows-X64-$version.exe" -OutFile $installer
+          $process = Start-Process -FilePath $installer -ArgumentList "--accept-licenses --default-answer --confirm-command install" -Wait -NoNewWindow -PassThru
+          if ($process.ExitCode -ne 0) { throw "Vulkan SDK installation failed" }
+          $sdk = "C:\VulkanSDK\$version"
+          "VULKAN_SDK=$sdk" >> $env:GITHUB_ENV
+          "$sdk\Bin" >> $env:GITHUB_PATH
+      - name: Copy runtime DLLs
+        shell: pwsh
+        run: |
+          Copy-Item ext/mingw/mingw64/bin/libgcc_s_seh-1.dll windows/
+          Copy-Item ext/mingw/mingw64/bin/libstdc++-6.dll windows/
+          Copy-Item ext/mingw/mingw64/bin/libwinpthread-1.dll windows/
+          Copy-Item ext/SDL2-2.24.0/x86_64-w64-mingw32/bin/SDL2.dll windows/
+      - name: Generate resources
+        run: python scripts/custom/resource_manifest.py
+      - name: Build native Windows x64 application
+        shell: pwsh
+        env:
+          CGO_CFLAGS: "-I ../ext/SDL2-2.24.0/x86_64-w64-mingw32/include"
+          CGO_CPPFLAGS: "-I ../ext/SDL2-2.24.0/x86_64-w64-mingw32/include"
+        run: |
+          $env:CGO_LDFLAGS = "-L ../ext/SDL2-2.24.0/x86_64-w64-mingw32/lib -L $env:VULKAN_SDK/Lib"
+          .\build.bat --release --icons
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Package Windows executable and required libraries
+        shell: pwsh
+        run: |
+          Copy-Item vice.exe custom-package/
+          Copy-Item windows/*.dll custom-package/
+          Copy-Item scripts/custom/Launch-Vice-Custom.cmd custom-package/
+          Compress-Archive -Path custom-package -DestinationPath Vice-Custom-Windows.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Vice-Custom-Windows-x64
+          path: Vice-Custom-Windows.zip
+          compression-level: 0
+          retention-days: 30

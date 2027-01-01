@@ -104,14 +104,14 @@ func (sp *Scope) updateInTrailDistance(ctx *scope.Context) {
 				}
 				leading, trailing := runwayAircraft[i-1], runwayAircraft[i]
 
-				// Don't clutter the scope with alert cones for virtually-controlled tracks.
-				if trailing.VirtuallyControlled {
-					continue
-				}
-
 				leadingState, trailingState := sp.TrackState[leading.ADSBCallsign], sp.TrackState[trailing.ADSBCallsign]
 				trailingState.IntrailDistance =
 					math.NMDistance2LL(leadingState.track.Location, trailingState.track.Location)
+
+				// Display distances for virtual traffic, but keep its alert cones suppressed.
+				if trailing.VirtuallyControlled {
+					continue
+				}
 				trailingState.DrawATPAGraphics = true
 				sp.checkInTrailCwtSeparation(ctx, icao, vol, trailing, leading)
 			}

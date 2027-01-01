@@ -609,3 +609,14 @@ func (c *ControlClient) AnnotateFlightStrip(acid sim.ACID, annotations [9]string
 		Annotations:     annotations,
 	}, nil, nil), nil))
 }
+
+func (c *ControlClient) SetArrivalSpeedRequest(feeder, receiver sim.TCP, airport av.ICAOAirportCode, speed int, callback func(error)) {
+	var update server.SimStateUpdate
+	c.addCall(makeStateUpdateRPCCall(c.client.Go(server.SetArrivalSpeedRequestRPC, &server.SetArrivalSpeedRequestArgs{
+		ControllerToken: c.controllerToken,
+		Feeder:          feeder,
+		Receiver:        receiver,
+		Airport:         airport,
+		Speed:           speed,
+	}, &update, nil), &update, callback))
+}

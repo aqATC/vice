@@ -904,3 +904,20 @@ func (sd *dispatcher) RecordFlights(token string, recordings *sim.FlightRecordin
 	c.session.withSim(func() { *recordings = c.sim.RecordFlights() })
 	return nil
 }
+
+type SetArrivalSpeedRequestArgs struct {
+	ControllerToken string
+	Feeder          sim.TCP
+	Receiver        sim.TCP
+	Airport         av.ICAOAirportCode
+	Speed           int
+}
+
+const SetArrivalSpeedRequestRPC = "Sim.SetArrivalSpeedRequest"
+
+func (sd *dispatcher) SetArrivalSpeedRequest(args *SetArrivalSpeedRequestArgs, update *SimStateUpdate) (retErr error) {
+	defer sd.sm.lg.CatchAndReportCrashWithError(&retErr)
+	return sd.runSimCommand(args.ControllerToken, update, func(c *controllerContext) error {
+		return c.sim.SetArrivalSpeedRequest(c.tcw, args.Feeder, args.Receiver, args.Airport, args.Speed)
+	})
+}

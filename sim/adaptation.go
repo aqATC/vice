@@ -832,7 +832,7 @@ func (fa *FacilityAdaptation) Finalize(loc av.Locator, e *util.ErrorLogger) {
 			fa.Lists.Coordination[i].Format = "[INDEX][ACKED]    [ACID] [ACTYPE] [BEACON]   [EXIT_FIX] [REQ_ALT]"
 		}
 
-		if err := validateListFormat(cl.Format, "ACKED"); err != nil {
+		if err := validateListFormat(cl.Format, "ACKED", "RUNWAY"); err != nil {
 			e.ErrorString("Invalid format string for coordination list %d (%s): %v", i, cl.Name, err)
 		}
 	}

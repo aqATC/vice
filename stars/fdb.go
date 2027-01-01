@@ -194,9 +194,9 @@ func (sp *Scope) fillFDBField5(ctx *scope.Context, trk sim.Track, sfp *sim.Fligh
 		formatDBText(field, actype+rnav, color, false)
 	}
 
-	// Helper: write requested altitude if adapted and available.
+	// Helper: write requested altitude for departures and overflights only.
 	writeReqAlt := func(field []dbChar) bool {
-		if ident || forceACType {
+		if trk.IsArrival() || ident || forceACType {
 			return false
 		}
 		if state != nil && state.DisplayRequestedAltitude != nil && !*state.DisplayRequestedAltitude {

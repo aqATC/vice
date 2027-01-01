@@ -44,11 +44,12 @@ var (
 		launchControlWindow *LaunchControlWindow
 
 		// Scenario routes to draw on the scope
-		showSettings      bool
-		showScenarioInfo  bool
-		showLaunchControl bool
-		showMessages      bool
-		showFlightStrips  bool
+		showSettings            bool
+		showScenarioInfo        bool
+		showLaunchControl       bool
+		showArrivalCoordination bool
+		showMessages            bool
+		showFlightStrips        bool
 
 		brief gui.Brief
 
@@ -257,6 +258,12 @@ func uiDraw(mgr *client.ConnectionManager, config *Config, p platform.Platform, 
 		}
 
 		if controlClient != nil && controlClient.Connected() {
+			if imgui.Button("Coord") {
+				ui.showArrivalCoordination = !ui.showArrivalCoordination
+			}
+			if imgui.IsItemHovered() {
+				imgui.SetTooltip("Coordinate arrival speeds with virtual feeder controllers")
+			}
 			if imgui.Button(gui.Icons.Comment) {
 				ui.showMessages = !ui.showMessages
 			}
@@ -355,6 +362,10 @@ func uiDraw(mgr *client.ConnectionManager, config *Config, p platform.Platform, 
 				ui.launchControlWindow = MakeLaunchControlWindow(controlClient, lg)
 			}
 			ui.launchControlWindow.Draw(p, config)
+		}
+
+		if ui.showArrivalCoordination && controlClient.Connected() {
+			drawArrivalCoordinationWindow(controlClient, config, p)
 		}
 
 		if ui.showMessages {

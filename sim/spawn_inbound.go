@@ -317,6 +317,7 @@ func (s *Sim) createScheduledOverflight(e ScheduledOverflight) (*Aircraft, error
 		return nil, err
 	}
 
+	ac.FlightRules = of.FlightRules()
 	if err := ac.InitializeOverflight(of, s.PilotDelays, s.State.NmPerLongitude, s.State.MagneticVariation,
 		s.wxModel, s.State.SimTime, s.Rand, s.lg); err != nil {
 		return nil, err
@@ -329,6 +330,8 @@ func (s *Sim) createScheduledOverflight(e ScheduledOverflight) (*Aircraft, error
 // controller assignments and registers it with STARS.
 func (s *Sim) finalizeOverflight(ac *Aircraft, of *av.Overflight, group string) error {
 	nasFp := s.initFlightPlan(ac, av.FlightTypeOverflight)
+	nasFp.Rules = ac.FlightRules
+	nasFp.DisableMSAW = ac.FlightRules == av.FlightRulesVFR
 	nasFp.Route = of.Waypoints.RouteString()
 	nasFp.EntryFix = "" // TODO
 	nasFp.ExitFix = ""  // TODO

@@ -27,6 +27,7 @@ type Overflight struct {
 	Description         string                      `json:"description"`
 	IsRNAV              bool                        `json:"is_rnav"`
 	Airlines            []OverflightAirline         `json:"airlines"`
+	FlightRulesString   string                      `json:"flight_rules,omitempty"`
 	TypeOfFlightString  string                      `json:"flight_type"`
 	TypeOfFlight        TypeOfFlight                // set via TypeOfFlightString
 
@@ -41,6 +42,14 @@ type OverflightAirline struct {
 	ArrivalAirport   ICAOAirportCode `json:"arrival_airport"`
 }
 
+// FlightRules returns the configured rules; omitted rules preserve IFR behavior.
+func (of *Overflight) FlightRules() FlightRules {
+	if of.FlightRulesString == "VFR" {
+		return FlightRulesVFR
+	}
+	return FlightRulesIFR
+}
+
 // AssignedAltitudeAt returns the altitude assigned to an overflight that
 // spawns at its i'th initial altitude, or 0 if it has none.
 func (of *Overflight) AssignedAltitudeAt(i int) float32 {
@@ -51,6 +60,11 @@ func (of *Overflight) Finalize(db Database, nmPerLongitude float32, magneticVari
 	airports map[ICAOAirportCode]*Airport, controlPositions map[ControlPosition]*Controller, checkScratchpad func(string) bool,
 	e *util.ErrorLogger) {
 	defer e.CheckDepth(e.CurrentDepth())
+	switch of.FlightRulesString {
+	case "", "IFR", "VFR":
+	default:
+		e.ErrorString(`"flight_rules" must be IFR or VFR`)
+	}
 	if len(of.Waypoints) < 2 {
 		e.ErrorString(`must provide at least two "waypoints" for overflight`)
 		return

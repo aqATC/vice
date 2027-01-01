@@ -38,6 +38,9 @@ type DynamicState struct {
 
 	LaunchConfig LaunchConfig
 
+	ArrivalSpeedRequests      []ArrivalSpeedRequest
+	NextArrivalSpeedRequestID uint64
+
 	RestrictionAreas map[int]av.RestrictionArea
 
 	Paused  bool
@@ -83,7 +86,8 @@ type StaticState struct {
 
 	// ListedPositions maps the positions that the scenario info window lists
 	// besides the human ones to descriptions of their roles; nil lists them all.
-	ListedPositions map[ControlPosition]string
+	ListedPositions     map[ControlPosition]string
+	CoordinationFeeders []TCP // virtual controllers available for coordination
 	// ATISAirports lists, in order, the airports the scenario info window's
 	// ATIS / METAR section shows, of those it would show by default; nil
 	// shows all of them.
@@ -149,6 +153,7 @@ type ReleaseDeparture struct {
 	ADSBCallsign        av.ADSBCallsign
 	DepartureAirport    av.ICAOAirportCode
 	DepartureController ControlPosition
+	DepartureRunway     av.RunwayID
 	Released            bool
 	Squawk              av.Squawk
 	ListIndex           int
@@ -199,6 +204,7 @@ func makeDerivedState(s *Sim) DerivedState {
 				ADSBCallsign:        ac.ADSBCallsign,
 				DepartureAirport:    ac.DepartureAirport,
 				DepartureController: fp.InboundHandoffController,
+				DepartureRunway:     ac.DepartureRunway.Base(),
 				Released:            ac.Instructions.Release.Released,
 				Squawk:              ac.Squawk,
 				ListIndex:           fp.ListIndex,
@@ -371,9 +377,10 @@ func MakeStaticState(config NewSimConfiguration) StaticState {
 		Controllers: maps.Clone(config.ControlPositions),
 		Fixes:       config.Fixes,
 
-		ConfigurationId: config.ConfigurationId,
-		ListedPositions: maps.Clone(config.ControllerConfiguration.ListedPositions),
-		ATISAirports:    slices.Clone(config.ControllerConfiguration.ATISAirports),
+		ConfigurationId:     config.ConfigurationId,
+		ListedPositions:     maps.Clone(config.ControllerConfiguration.ListedPositions),
+		CoordinationFeeders: slices.Clone(config.VirtualControllers),
+		ATISAirports:        slices.Clone(config.ControllerConfiguration.ATISAirports),
 
 		DepartureRunways:   config.DepartureRunways,
 		ArrivalRunways:     config.ArrivalRunways,
