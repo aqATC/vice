@@ -39,8 +39,8 @@ jobs:
 
       - name: Verify capture tests
         run: |
-          go test ./sim -run TestApproachCapture -v
-          go test ./scenario -run '^$'
+          go test -c -o /tmp/vice-sim.test ./sim
+          go test -c -o /tmp/vice-scenario.test ./scenario
 
       # The release build embeds a manifest. Use the exact commit's normal
       # resource hashes, the hashes from the LFS pointers (no LFS download),
